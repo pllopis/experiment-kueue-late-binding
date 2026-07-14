@@ -1,0 +1,22 @@
+# Check/test: This payload should NOT fit the admitted shape (2 cpu > 500m).
+# The attach controller must refuse to ungate it.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: payload-oversized
+  namespace: default
+  labels:
+    late-binding.io/claims-workload: pilot-slot-a7
+    late-binding.io/role: payload
+spec:
+  schedulingGates:
+    - name: late-binding.io/attach
+  containers:
+    - name: payload
+      image: busybox:1.36
+      command: ["sh", "-c", "sleep 30"]
+      resources:
+        requests: { cpu: "2", memory: 128Mi } # exceeds the 500m cpu shape in the claimable workload
+        limits:   { cpu: "2", memory: 256Mi }
+  terminationGracePeriodSeconds: 0
+  restartPolicy: Never

@@ -1,0 +1,20 @@
+# A normal Kueue-managed Job that eats the whole quota (1 cpu).
+# Optional, but we use it just to check that the claimable Workload will queue behind this one (we're not bypassing anything).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: quota-blocker
+  namespace: default
+  labels:
+    kueue.x-k8s.io/queue-name: poc-queue
+spec:
+  suspend: true # Kueue unsuspends on admission
+  template:
+    spec:
+      containers:
+        - name: hog
+          image: registry.k8s.io/pause:3.9
+          resources:
+            requests: { cpu: "1", memory: 512Mi }
+            limits:   { cpu: "1", memory: 512Mi }
+      restartPolicy: Never

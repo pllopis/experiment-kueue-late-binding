@@ -1,0 +1,31 @@
+# The claimable Workload is declaring the required resources to Kueue
+# This image is never run, it's only a placeholder
+#
+# Kueue queues and admits this under normal quota/fair-share rules, and 
+# holds the quota until we delete it.
+apiVersion: kueue.x-k8s.io/v1beta1
+kind: Workload
+metadata:
+  name: pilot-slot-a7
+  namespace: default
+  labels:
+    app: late-binding-poc
+spec:
+  queueName: poc-queue
+  podSets:
+    - name: slot
+      count: 1
+      template:
+        spec:
+          # The resource declarataions (pause image as placeholder)
+          containers:
+            - name: shape
+              image: registry.k8s.io/pause:3.9
+              resources:
+                requests:
+                  cpu: 500m
+                  memory: 256Mi
+                limits:
+                  cpu: 500m
+                  memory: 256Mi
+          restartPolicy: Never

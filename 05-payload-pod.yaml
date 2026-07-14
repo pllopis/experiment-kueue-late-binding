@@ -1,0 +1,50 @@
+# The late-bound payload: created only at match time, when user/data/payload are
+# known. Note EVERYTHING here differs from the holder:
+#  — image
+#  - volumes (RSE with a per-job subPath view)
+#  - runAsUser
+# None of that matters to attachment: the only requirement is that it fits into the admitted shape (500m/256Mi).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: payload-usera
+  namespace: default
+  labels:
+    late-binding.io/claims-workload: pilot-slot-a7 # we would probably use this label to match with a controller/mutating-webhook implementation that can add the schedulinggates below
+    late-binding.io/role: payload
+spec:
+  schedulingGates:
+    - name: late-binding.io/attach
+  containers:
+    - name: payload
+      image: busybox:1.36
+      command:
+        - sh
+        - -c
+        - |
+          echo "[payload] identity: $(id)"
+          echo "[payload] my /data view (subPath=alice):"; ls -la /data
+          echo "[payload] secret: $(cat /data/secret.txt)"
+          echo "[payload] can I see the rest of the RSE? "; ls /rse 2>&1 || true
+          sleep 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        allowPrivilegeEscalation: false
+        capabilities: { drop: ["ALL"] }
+      resources:
+        # fits WITHIN the 500m/256Mi shape
+        requests: { cpu: 400m, memory: 128Mi }
+        limits:   { cpu: 500m, memory: 256Mi }
+      volumeMounts:
+        - name: rse
+          mountPath: /data
+          subPath: alice # praise the lord of the kubes, subPath at late-bind time!
+          readOnly: true
+  volumes:
+    - name: rse
+      hostPath:
+        path: /mnt/rse08
+        type: Directory
+  terminationGracePeriodSeconds: 0
+  restartPolicy: Never

@@ -1,0 +1,24 @@
+# The holder pod attached to the admitted Workload to convert quota
+# admission into actually held capacity, bound to a specific node/server.
+# It has a schedulingGates (outside this poc, a mutating webhook would injects the gate)
+# These gates are immutable and can only be set at pod creation, which is why manifests carry it in this poc.
+# Kueue never sees this pod because it carries our claim label (not Kueue's).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: holder-slot-0
+  namespace: default
+  labels:
+    late-binding.io/claims-workload: pilot-slot-a7
+    late-binding.io/role: holder
+spec:
+  schedulingGates:
+    - name: late-binding.io/attach
+  containers:
+    - name: hold
+      image: registry.k8s.io/pause:3.9
+      resources:
+        requests: { cpu: 500m, memory: 256Mi }
+        limits:   { cpu: 500m, memory: 256Mi }
+  terminationGracePeriodSeconds: 0
+  restartPolicy: Never
