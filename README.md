@@ -1,12 +1,12 @@
 # PoC For Kueue with late-binding via Claimable Workloads
 
-## Introduction
+## Introduction and executive summary
 
 This proof of concept tackles the reconciliation of late-binding on k8s via Kueue.
 
 On bare Kubernetes (no Kueue), the issue is that because pods are immutable after creation, we can't make pods that are tailored for a specific payload.
 We can't do that because when the pilot pod is created, we don't know yet which paylods it's going to run.
-Once the payload arrives, we can't define a new pod (that would be push), and we can't mutate the existing pod volumes and volumeMounts (they're immutable).
+Once the payload arrives, we can't define a new pod (that would be push, without Kueue it would queue all over again competing with all pods), and we can't mutate the existing pod volumes and volumeMounts (they're immutable).
 
 Kueue however works in a decoupled way to the kube-scheduler: it manages the queues/cohorts itself, but doesn't manage the actual pod placement (which is done by kube-scheduler).
 When a Kueue Workload is created, it sits in the queue until Kueue considers it ready for admission.
@@ -185,7 +185,7 @@ The `pause` image shows up in three places only because it's the cheapest
 
 | Where | What it is | Does it run? | Is it ever replaced by another pod? |
 |---|---|---|---|
-| `02` Workload's "shape" container | **Not a pod**: A `PodTemplateSpec` embedded in the Workload as data, carrying the 500m/256Mi numbers for quota arithmetic. The image field exists only because the embedded template schema requires syntactically complete containers. | **Never.** Nothing instantiates it. | No. It's a description, it outlives all pods. |
-| `03` blocker job's "hog" | An ordinary Kueue-managed Job playing "**some other tenant**", used once to fill the quota and prove our Workload queues behind it. Not part of the mechanism. | Yes (until deleted). | Not ours to replace. |
-| `04` "holder" | **The holding mechanism.** Created by us *after* admission. When in "Running" state, it converts "quota admitted" (ledger) into "capacity physically held on node W" (bin-packed reality). | Yes. | **Yes. It will be replaced by the real payload.** |
+| `02-claimable-workload.yaml` Workload's "shape" container | **Not a pod**: A `PodTemplateSpec` embedded in the Workload as data, carrying the 500m/256Mi numbers for quota arithmetic. The image field exists only because the embedded template schema requires syntactically complete containers. | **Never.** Nothing instantiates it. | No. It's a description, it outlives all pods. |
+| `03-blocker-job.yaml` | An ordinary Kueue-managed Job playing "**some other tenant**", used once to fill the quota and prove our Workload queues behind it. Not part of the mechanism. | Yes (until deleted). | Not ours to replace. |
+| `04-holder-pod.yaml` "holder" | **The holding mechanism.** Created by us *after* admission. When in "Running" state, it converts "quota admitted" (ledger) into "capacity physically held on node W" (bin-packed reality). | Yes. | **Yes. It will be replaced by the real payload.** |
 
